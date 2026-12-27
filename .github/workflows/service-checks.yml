@@ -1,0 +1,23 @@
+name: Service desk checks
+on:
+  push:
+    branches: [feature/service-desk]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: desk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build src/KeyFlowPads.App -c Release
+      - run: dotnet run -c Release --project tests/KeyFlowPads.Checks -- render assets/audio
+      - run: dotnet run -c Release --project tests/KeyFlowPads.Checks -- music assets/audio
