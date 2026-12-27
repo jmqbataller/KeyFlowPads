@@ -6,7 +6,7 @@ namespace KeyFlowPads.App;
 internal sealed class YouTubeAdBlocker(CoreWebView2 browser, bool enabled)
 {
     private static readonly string[] AdDomains =
-        ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "ads.youtube.com", "2mdn.net"];
+        ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "ads.youtube.com", "2mdn.net", "adtrafficquality.google", "googleads.com"];
     private static readonly string[] AdPaths = ["/pagead", "/api/stats/ads", "/get_midroll_info"];
     internal bool Enabled { get; set; } = enabled;
 
@@ -68,12 +68,13 @@ internal sealed class YouTubeAdBlocker(CoreWebView2 browser, bool enabled)
     // when its own Skip button becomes available.
     private const string PageScript = """
         (() => {
-            if (top !== self || !['www.youtube.com', 'm.youtube.com', 'youtube.com'].includes(location.hostname)) return;
+            if (top !== self || !['www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube.com'].includes(location.hostname)) return;
             const ads = new CSSStyleSheet();
             ads.replaceSync(`
                 ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer,
                 ytd-promoted-sparkles-web-renderer, ytd-promoted-video-renderer,
-                ytd-display-ad-renderer, yt-mealbar-promo-renderer,
+                ytmusic-mealbar-promo-renderer, ytmusic-promoted-sparkles-web-renderer,
+                ytd-promoted-sparkles-text-search-renderer, ytd-display-ad-renderer, yt-mealbar-promo-renderer,
                 #player-ads, #masthead-ad, .ytp-ad-overlay-container,
                 .ytp-ad-image-overlay { display: none !important; }
             `);
@@ -111,3 +112,4 @@ internal sealed class YouTubeAdBlocker(CoreWebView2 browser, bool enabled)
         })();
         """;
 }
+

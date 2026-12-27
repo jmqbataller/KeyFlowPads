@@ -16,6 +16,7 @@ internal sealed class YouTubeWindow : Form
     private Uri? lastPage;
     private int searchVersion;
     private bool active;
+    private readonly CheckBox music = new() { Text = "Music", Dock = DockStyle.Left, Width = 74 };
 
     internal YouTubeWindow(Theme theme, Action onAudioStarted, bool blockAdsByDefault, Action<bool> onBlockAdsChanged)
     {
@@ -50,9 +51,10 @@ internal sealed class YouTubeWindow : Form
         {
             ForeColor = Theme.Muted, AutoEllipsis = true, Dock = DockStyle.Fill,
             Padding = new Padding(12, 0, 12, 0), TextAlign = ContentAlignment.MiddleLeft,
-            Text = "YouTube plays while this window is active."
+            Text = "Keep the player visible. Minimize to stop."
         };
         footer.Controls.Add(status);
+        footer.Controls.Add(music);
         footer.Controls.Add(blockAds);
         query = new TextBox
         {
@@ -79,9 +81,14 @@ internal sealed class YouTubeWindow : Form
         player.Visible = false;
     }
 
-    private static Uri SearchPage(string text) => string.IsNullOrWhiteSpace(text)
-        ? new("https://www.youtube.com/")
-        : new("https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(text.Trim()));
+    private Uri SearchPage(string text)
+    {
+        if (IsYouTubePage(text.Trim())) return new Uri(text.Trim());
+        string site = music.Checked ? "https://music.youtube.com/" : "https://www.youtube.com/";
+        if (string.IsNullOrWhiteSpace(text)) return new Uri(site);
+        return new Uri(site + (music.Checked ? "search?q=" : "results?search_query=")
+            + Uri.EscapeDataString(text.Trim()));
+    }
 
     private async Task Search()
     {
@@ -156,7 +163,7 @@ internal sealed class YouTubeWindow : Form
             {
                 if (new Uri(web.Source).Host.EndsWith("youtube.com", StringComparison.OrdinalIgnoreCase))
                     lastPage = new Uri(web.Source);
-                status.Text = "YouTube plays while this window is active.";
+                status.Text = "Keep the player visible. Minimize to stop.";
             }
             else
                 status.Text = "YouTube could not load here. Use Open in browser.";
@@ -176,7 +183,7 @@ internal sealed class YouTubeWindow : Form
 
     private static bool IsYouTubePage(string address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
-        uri.Host is "www.youtube.com" or "youtube.com" or "m.youtube.com" or "consent.youtube.com" or "consent.google.com";
+        uri.Host is "www.youtube.com" or "youtube.com" or "music.youtube.com" or "m.youtube.com" or "consent.youtube.com" or "consent.google.com";
 
     private void OpenBrowser()
     {
@@ -204,10 +211,11 @@ internal sealed class YouTubeWindow : Form
         base.OnActivated(e);
     }
 
-    protected override void OnDeactivate(EventArgs e)
+    protected override void OnResize(EventArgs e)
     {
+        base.OnResize(e);
+        if (WindowState != FormWindowState.Minimized) return;
         active = false;
         StopPlaying();
-        base.OnDeactivate(e);
     }
 }
