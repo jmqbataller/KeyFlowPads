@@ -72,11 +72,20 @@ public sealed class PadMixer : ISampleProvider, IDisposable
         return request;
     }
 
+    public ServiceBus? Service { get; init; }
+    private int panic;
+    public void Panic() { Stop(); Interlocked.Exchange(ref panic, 1); }
     public void Pause() => Volatile.Write(ref command, new Command(-1, Transport.Paused));
     public void Stop() => Volatile.Write(ref command, new Command(-1, Transport.Stopped));
 
     public int Read(float[] buffer, int offset, int count)
     {
+        if (Interlocked.Exchange(ref panic, 0) != 0)
+        {
+            ClearVoices();
+            gate = 0;
+            transport = Transport.Stopped;
+        }
         ApplyCommand();
         float volume = Volatile.Read(ref requestedVolume);
         if (volume != masterTarget)
@@ -146,6 +155,7 @@ public sealed class PadMixer : ISampleProvider, IDisposable
                 gateFrame = gateLength;
             }
         }
+        Service?.Mix(buffer, offset, count, target >= PadLibrary.Count);
         PublishStatus();
         return count;
     }
@@ -346,3 +356,4 @@ public sealed class PadMixer : ISampleProvider, IDisposable
 
     private sealed record Command(int Key, Transport Transport, PreparedMusic? Music = null, long Request = 0);
 }
+
