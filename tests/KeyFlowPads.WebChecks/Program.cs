@@ -12,6 +12,38 @@ internal static class Program
         Application.EnableVisualStyles();
         // Use a separate WebView2 profile and fake YouTube origin. The fixture makes no internet requests.
         var root = Directory.CreateTempSubdirectory("KeyFlowPads-web-test-");
+        if (args.Contains("--brave"))
+        {
+            using var host = new Form { ClientSize = new Size(800,590), TopMost=true };
+            using var surface = new Panel { Bounds=new Rectangle(0,50,790,500) };
+            host.Controls.Add(surface);
+            int result = 1;
+            host.Shown += async (_,_) =>
+            {
+                try
+                {
+                    string path=BravePlayer.Detect() ?? throw new InvalidOperationException("Missing Brave installation");
+                    bool closed=false;
+                    using var session=await BravePlayer.Start(path, new Uri("https://www.youtube.com/"),
+                        host,surface,()=>closed=true,CancellationToken.None);
+                    await Task.Delay(1500);
+                    host.Location=new Point(35,20);
+                    surface.Size=new Size(745,460);
+                    await Task.Delay(800);
+                    Assert(!closed && session.Aligned(), "Brave did not follow player bounds.");
+                    session.Dispose();
+                    await Task.Delay(1800);
+                    Assert(session.WindowClosed(), "Brave window was left open.");
+                    Console.WriteLine("Brave app window launch, tracking and stop passed.");
+                    result=0;
+                }
+                catch(Exception ex) { Console.Error.WriteLine(ex); }
+                finally { host.Close(); }
+            };
+            Application.Run(host);
+            root.Delete(true);
+            return result;
+        }
         if (args.Contains("--desk"))
         {
             AppContext.SetData("KeyFlow.TestDirectory",root.FullName);
@@ -95,6 +127,13 @@ internal static class Program
 
     private static void CheckUrls()
     {
+        var song = BravePlayer.Destination("https://youtu.be/ABCDEFGHIJK?t=12&si=tracking", true);
+        Assert(song.Host=="music.youtube.com" && song.AbsolutePath=="/watch" &&
+            song.Query.Contains("autoplay=1") && song.Query.Contains("t=12") && !song.Query.Contains("tracking"), "Song routing");
+        Assert(BravePlayer.Destination("a & b",false).AbsoluteUri.EndsWith("search_query=a%20%26%20b"),"Search escaping");
+        Assert(!BravePlayer.Allowed(new Uri("https://youtube.com.example.org/")),"Invalid host accepted");
+        var start = BravePlayer.LaunchInfo("brave.exe",song,"C:/path with spaces",new Rectangle(0,0,800,500));
+        Assert(!start.UseShellExecute && start.ArgumentList.Contains("--app="+song.AbsoluteUri),"App mode launch");
         string[] ads =
         [
             "https://googleads.g.doubleclick.net/pagead/id",

@@ -16,6 +16,13 @@ internal sealed class YouTubeWindow : Form
     private Uri? lastPage;
     private int searchVersion;
     private bool active;
+    private readonly string? bravePath = BravePlayer.Detect();
+    private readonly CheckBox braveMode = new() { Text = "Brave Player", Dock = DockStyle.Left, Width = 125, Padding = new Padding(8,0,0,0) };
+    private readonly Panel dock = new() { Dock = DockStyle.Fill, BackColor = Theme.Background };
+    private readonly Label prompt = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted };
+    private CancellationTokenSource? opening;
+    private BravePlayer? brave;
+
     private readonly CheckBox music = new() { Text = "Music", Dock = DockStyle.Left, Width = 74 };
 
     internal YouTubeWindow(Theme theme, Action onAudioStarted, bool blockAdsByDefault, Action<bool> onBlockAdsChanged)
@@ -29,7 +36,7 @@ internal sealed class YouTubeWindow : Form
         BackColor = Theme.Background;
         ForeColor = Theme.Text;
         ClientSize = new Size(636, 502);
-        MinimumSize = new Size(495, 424);
+        MinimumSize = new Size(620, 445);
 
         var top = new Panel { Dock = DockStyle.Top, Height = 50 };
         var footer = new Panel { Dock = DockStyle.Bottom, Height = 31 };
@@ -58,14 +65,14 @@ internal sealed class YouTubeWindow : Form
         footer.Controls.Add(blockAds);
         query = new TextBox
         {
-            PlaceholderText = "Search YouTube",
+            PlaceholderText = "Paste a YouTube link or search by title",
             AccessibleName = "YouTube search",
             BackColor = Theme.Surface, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle,
             Bounds = new Rectangle(12, 15, 380, 25),
             Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right
         };
         top.Size = new Size(ClientSize.Width, 50);
-        var search = new PlayerButton("Search", ButtonKind.Plain, theme.Font(8.4f, true))
+        var search = new PlayerButton("Play / Find", ButtonKind.Plain, theme.Font(8.4f, true))
         {
             Bounds = new Rectangle(404, 10, 83, 31), Anchor = AnchorStyles.Right | AnchorStyles.Top
         };
@@ -77,40 +84,87 @@ internal sealed class YouTubeWindow : Form
         search.Click += async (_, _) => await Search();
         browser.Click += (_, _) => OpenBrowser();
         AcceptButton = search;
-        Controls.AddRange([player, footer, top]);
+        var end = new Button { Text = "Stop", Dock = DockStyle.Right, Width = 62, FlatStyle = FlatStyle.Flat };
+        end.Click += (_,_) => StopPlaying();
+        footer.Controls.Add(end);
+        footer.Controls.Add(braveMode);
+        dock.Controls.Add(prompt);
+        Controls.AddRange([player, dock, footer, top]);
+        braveMode.Enabled = bravePath != null;
+        braveMode.CheckedChanged += (_,_) => { StopPlaying(); DescribeMode(); };
+        braveMode.Checked = braveMode.Enabled;
+        DescribeMode();
         player.Visible = false;
+        if (braveMode.Checked) ClientSize = new Size(790, 570);
     }
 
-    private Uri SearchPage(string text)
+    private void DescribeMode()
     {
-        if (IsYouTubePage(text.Trim())) return new Uri(text.Trim());
-        string site = music.Checked ? "https://music.youtube.com/" : "https://www.youtube.com/";
-        if (string.IsNullOrWhiteSpace(text)) return new Uri(site);
-        return new Uri(site + (music.Checked ? "search?q=" : "results?search_query=")
-            + Uri.EscapeDataString(text.Trim()));
+        string mode = braveMode.Checked ? "Brave Player" : "WebView2";
+        Text = "KeyFlow Pads · " + mode;
+        dock.Visible = true;
+        blockAds.Visible = !braveMode.Checked;
+        prompt.Text = mode + Environment.NewLine + Environment.NewLine +
+            "Paste a song link and press Enter, or search and pick a result.";
+        status.Text = braveMode.Checked ? "Brave Shields • separate session" :
+            bravePath == null ? "Brave not found • using WebView2" : "WebView2 • minimize to stop";
     }
+
+    private Uri SearchPage(string text) => BravePlayer.Destination(text, music.Checked);
 
     private async Task Search()
     {
+        StopPlaying();
         int version = ++searchVersion;
         Uri address = SearchPage(query.Text);
         lastPage = address;
+        if (braveMode.Checked && bravePath != null)
+        {
+            using var cancel = new CancellationTokenSource();
+            opening = cancel;
+            prompt.Text = "Opening Brave…";
+            status.Text = "Starting Brave Player…";
+            try
+            {
+                onAudioStarted();
+                var session = await BravePlayer.Start(bravePath, address, this, dock, () =>
+                {
+                    brave = null;
+                    if (!IsDisposed && !Disposing) DescribeMode();
+                }, cancel.Token);
+                if (cancel.IsCancellationRequested || IsDisposed || version != searchVersion)
+                {
+                    session.Dispose();
+                    return;
+                }
+                brave = session;
+                prompt.Text = "Restore Brave Player from the taskbar to continue.";
+                status.Text = "Brave Shields • select Play if prompted";
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception) when (!IsDisposed && !cancel.IsCancellationRequested)
+            {
+                braveMode.Checked = false;
+                status.Text = "Brave unavailable • press Enter for WebView2";
+            }
+            finally { if (opening == cancel) opening = null; }
+            return;
+        }
         status.Text = "Opening YouTube…";
         try
         {
             initialize ??= Configure();
             await initialize;
-            if (IsDisposed || !active || searchVersion != version)
-                return;
+            if (IsDisposed || !active || searchVersion != version) return;
             player.CoreWebView2.IsMuted = false;
+            dock.Visible = false;
             player.Visible = true;
             player.CoreWebView2.Navigate(address.AbsoluteUri);
         }
         catch (Exception)
         {
             initialize = null;
-            if (!IsDisposed)
-                status.Text = "YouTube could not open here. Use Open in browser.";
+            if (!IsDisposed) status.Text = "YouTube could not open here. Use Open in browser.";
         }
     }
 
@@ -176,7 +230,7 @@ internal sealed class YouTubeWindow : Form
         };
         web.IsDocumentPlayingAudioChanged += (_, _) =>
         {
-            if (active && web.IsDocumentPlayingAudio)
+            if (active && player.Visible && web.IsDocumentPlayingAudio)
                 onAudioStarted();
         };
     }
@@ -196,6 +250,9 @@ internal sealed class YouTubeWindow : Form
     private void StopPlaying()
     {
         searchVersion++;
+        CloseBrave();
+        dock.Visible = true;
+        if (braveMode.Checked) DescribeMode();
         if (!IsDisposed && !Disposing && player.CoreWebView2 is { } web && player.Visible)
         {
             web.IsMuted = true;
@@ -203,6 +260,20 @@ internal sealed class YouTubeWindow : Form
             web.Navigate("about:blank");
             status.Text = "Playback stopped. Search again to reopen YouTube.";
         }
+    }
+
+    private void CloseBrave()
+    {
+        opening?.Cancel();
+        opening = null;
+        brave?.Dispose();
+        brave = null;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) CloseBrave();
+        base.Dispose(disposing);
     }
 
     protected override void OnActivated(EventArgs e)

@@ -32,6 +32,25 @@ jobs:
           Copy-Item assets/licenses preview -Recurse
       - uses: actions/upload-artifact@v4
         with:
-          name: KeyFlowPads-1.4.0-preview.2-win-x64
+          name: KeyFlowPads-1.4.0-preview.3-win-x64
           path: preview/
           retention-days: 14
+  brave-smoke:
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify and install signed Brave on the disposable Windows runner
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'BraveBrowserStandaloneSilentSetup.exe'
+          Invoke-WebRequest 'https://github.com/brave/brave-browser/releases/latest/download/BraveBrowserStandaloneSilentSetup.exe' -OutFile $installer
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Brave Software') { throw 'Unexpected Brave signature' }
+          $setup = Start-Process $installer -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Brave installer returned $($setup.ExitCode)" }
+      - run: dotnet run -c Release --project tests/KeyFlowPads.WebChecks -- --brave
