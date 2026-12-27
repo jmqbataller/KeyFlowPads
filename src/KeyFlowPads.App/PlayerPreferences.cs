@@ -55,7 +55,7 @@ internal sealed class PlayerPreferences
         }
     }
 
-    private void Normalize()
+    internal void Normalize()
     {
         DeviceId ??= "";
         Volume = RestoreVolume ? Math.Clamp(Volume, 0, 100) : 65;
@@ -80,3 +80,4 @@ internal sealed class PlayerPreferences
         File.Move(temporary, FilePath, overwrite: true);
     }
 }
+

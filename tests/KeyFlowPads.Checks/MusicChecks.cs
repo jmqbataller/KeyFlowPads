@@ -26,6 +26,7 @@ internal static partial class Checks
             Assert(reopened.List().Count == 3, "The library did not persist the imports.");
             PreparedMusic firstSong = reopened.Prepare(first.Id);
             PreparedMusic nextSong = reopened.Prepare(next.Id);
+            CheckService(firstSong);
             Assert(firstSong.Head.Any(x => Math.Abs(x) > 0.05f), "Missing stereo PCM after resampling a mono source.");
             Assert(first.FirstFrame > PadLibrary.SampleRate / 2 && next.FirstFrame > PadLibrary.SampleRate / 2,
                 "Silent intros were not skipped.");
@@ -90,7 +91,7 @@ internal static partial class Checks
                 "An imported song did not end cleanly.");
             Assert(mixer.Status.UnderrunFrames == 0, "A producer missed its deadline.");
             Console.WriteLine("Music checks passed: WAV/MP3 import, saved library, missing source recovery, quiet intro trimming, music and pad transitions, late switching, pause/resume, single play, zero underruns.");
-            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348) && Environment.GetEnvironmentVariable("KEYFLOW_HEADLESS") != "1")
                 Live(directory, firstSong, nextSong);
         }
         finally { work.Delete(recursive: true); }
@@ -113,3 +114,4 @@ internal static partial class Checks
         wave.WriteSamples(silence, 0, silence.Length);
     }
 }
+

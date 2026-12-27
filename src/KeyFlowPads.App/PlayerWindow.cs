@@ -5,7 +5,7 @@ using Microsoft.Win32;
 
 namespace KeyFlowPads.App;
 
-internal sealed class PlayerWindow : Form
+internal sealed partial class PlayerWindow : Form
 {
     private readonly Theme theme;
     private readonly PlayerButton[] pads = new PlayerButton[PadLibrary.Count];
@@ -104,7 +104,7 @@ internal sealed class PlayerWindow : Form
                 return;
             preferences.Volume = volume.Value;
             if (mixer is not null)
-                mixer.Volume = volume.Value / 100f;
+                bus.Master = volume.Value / 100f;
             DeferSave();
         };
         Controls.Add(volume);
@@ -131,8 +131,10 @@ internal sealed class PlayerWindow : Form
         notice.AutoEllipsis = true;
         notice.AccessibleName = "Player status message";
 
+        deskButton = AddButton("Service desk", ButtonKind.Plain, ShowDesk, 8.5f);
         trayMenu = new ContextMenuStrip();
         trayMenu.Items.Add("Show KeyFlow Pads", null, (_, _) => RestorePlayer());
+        trayMenu.Items.Add("Service desk", null, (_, _) => ShowDesk());
         trayMenu.Items.Add("Music Library", null, (_, _) => { RestorePlayer(); OpenMusic(); });
         trayMenu.Items.Add("Pause / Resume", null, (_, _) => TogglePlayback());
         trayMenu.Items.Add("Stop", null, (_, _) => StopPlayback());
@@ -159,6 +161,7 @@ internal sealed class PlayerWindow : Form
 
     protected override void WndProc(ref Message message)
     {
+        if (HandleServiceMessage(message)) return;
         if (message.Msg == 0x0021) // WM_MOUSEACTIVATE: deliver the click and keep presentation focus.
         {
             message.Result = 3; // MA_NOACTIVATE
@@ -176,7 +179,8 @@ internal sealed class PlayerWindow : Form
             library = await Task.Run(() => new PadLibrary(Path.Combine(AppContext.BaseDirectory, "audio")));
             if (IsDisposed || closing)
                 return;
-            mixer = new PadMixer(library);
+            mixer = new PadMixer(library) { Service = bus };
+            InitializeService();
             UpdateMixerSettings();
             OpenOutput();
             UpdateControls();
@@ -211,7 +215,8 @@ internal sealed class PlayerWindow : Form
     {
         if (mixer is null)
             return;
-        mixer.Volume = preferences.Volume / 100f;
+        mixer.Volume = 1;
+        bus.Master = preferences.Volume / 100f;
         mixer.CrossfadeSeconds = preferences.Crossfade;
         mixer.TransportFadeSeconds = preferences.TransportFade;
     }
@@ -238,6 +243,8 @@ internal sealed class PlayerWindow : Form
 
     private void SelectKey(int key)
     {
+        if (liveLock) return;
+        ResetService(false);
         if (closing)
             return;
         CancelMusicSelection();
@@ -277,6 +284,7 @@ internal sealed class PlayerWindow : Form
 
     private void TogglePlayback()
     {
+        if (ToggleService()) return;
         if (mixer is null || closing || openingSettings)
             return;
         CancelMusicSelection();
@@ -294,6 +302,7 @@ internal sealed class PlayerWindow : Form
 
     private void StopPlayback()
     {
+        ResetService(false);
         if (openingSettings)
             return;
         CancelMusicSelection();
@@ -316,7 +325,7 @@ internal sealed class PlayerWindow : Form
 
     private async void OpenSettings()
     {
-        if (openingSettings || closing)
+        if (liveLock || openingSettings || closing)
             return;
         using var dialog = new SettingsWindow(theme, preferences);
         dialog.TopMost = TopMost;
@@ -325,6 +334,7 @@ internal sealed class PlayerWindow : Form
         var updated = dialog.Result;
         if (preferences.DeviceId != updated.DeviceId)
         {
+            StopPlayback();
             openingSettings = true;
             mixer?.Pause();
             requestedPlay = false;
@@ -368,6 +378,7 @@ internal sealed class PlayerWindow : Form
     {
         if (IsDisposed)
             return;
+        ServiceTick();
         MixerStatus? current = mixer?.Status;
         if (musicPlaybackRequest != 0 && current?.CompletedMusicRequest == musicPlaybackRequest)
         {
@@ -401,7 +412,7 @@ internal sealed class PlayerWindow : Form
             hints.SetToolTip(play, playText);
         }
         play.Enabled = mixer is not null && !closing;
-        stop.Enabled = mixer is not null && (requestedPlay || current?.Transport != Transport.Stopped);
+        stop.Enabled = mixer is not null && (HasService || requestedPlay || current?.Transport != Transport.Stopped);
         string message = actionNotice ?? current?.Error ?? startupNotice ?? "";
         if (message != notice.Text)
         {
@@ -482,7 +493,7 @@ internal sealed class PlayerWindow : Form
         int padHeight = mini ? 35 : 42;
         int padStart = mini ? 113 : 128;
         SuspendLayout();
-        ClientSize = new Size(D(width), D(mini ? 326 : 416));
+        ClientSize = new Size(D(width), D(mini ? 360 : 450));
         Place(hide, width - margin - 27, 13, 27, 28);
         Place(compact, width - margin - 58, 13, 27, 28);
         Place(settings, width - margin - 89, 13, 27, 28);
@@ -508,6 +519,7 @@ internal sealed class PlayerWindow : Form
         Place(volumeValue, width - margin - 41, 344, 40, 23);
         Place(voiceLabel, margin + 1, 372, 74, 24);
         Place(profile, margin + 78, 372, width - 2 * margin - 78, 25);
+        Place(deskButton, margin, mini ? 325 : 416, width-2*margin, 29);
         Place(notice, margin + 1, mini ? 306 : 397, width - 2 * margin - 2, 17);
         volume.Visible = volumeLabel.Visible = volumeValue.Visible = voiceLabel.Visible = profile.Visible = !mini;
         ResumeLayout(false);
@@ -667,6 +679,7 @@ internal sealed class PlayerWindow : Form
     {
         if (disposing)
         {
+            DisposeService();
             SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
             refresh.Dispose();
             save.Dispose();
@@ -700,8 +713,9 @@ internal sealed class PlayerWindow : Form
 
     private async void SelectMusic(MusicTrack track)
     {
-        if (closing || mixer is null || openingSettings)
+        if (liveLock || closing || mixer is null || openingSettings)
             return;
+        ResetService(false);
         long version = ++selectionVersion;
         preparingMusic = track.Id;
         RefreshState();
@@ -751,11 +765,11 @@ internal sealed class PlayerWindow : Form
 
     private void OpenYouTube()
     {
+        if (plan.Offline || liveLock) return;
         if (youtubeWindow is null || youtubeWindow.IsDisposed)
             youtubeWindow = new YouTubeWindow(theme, () =>
             {
-                if (requestedPlay)
-                    TogglePlayback();
+                StopPlayback();
             }, preferences.BlockYouTubeAds, enabled =>
             {
                 preferences.BlockYouTubeAds = enabled;
@@ -767,3 +781,4 @@ internal sealed class PlayerWindow : Form
         youtubeWindow.Activate();
     }
 }
+
