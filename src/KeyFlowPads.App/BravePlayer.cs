@@ -14,6 +14,10 @@ internal sealed class BravePlayer : IDisposable
     private readonly Action closed;
     private nint window;
     private bool disposed;
+    private bool detached;
+    private int coveredTicks;
+    private const uint NoActivate = 0x10, Show = 0x40, AsyncPosition = 0x4000, KeepOrder = 4;
+    private static readonly nint Topmost = -1;
 
     internal static string? Detect()
     {
@@ -108,7 +112,7 @@ internal sealed class BravePlayer : IDisposable
                     owner.LocationChanged += session.Fit;
                     surface.SizeChanged += session.Fit;
                     session.follow.Tick += session.Fit;
-                    session.Fit(null, EventArgs.Empty);
+                    session.Reveal();
                     session.follow.Start();
                     return session;
                 }
@@ -146,17 +150,62 @@ internal sealed class BravePlayer : IDisposable
         return pid == process.Id && name.ToString().StartsWith("Chrome_WidgetWin_", StringComparison.Ordinal);
     }
 
+    // Position alone cannot tell us whether the host panel is covering Chromium.
+    private nint CenterWindow()
+    {
+        var area = surface.RectangleToScreen(surface.ClientRectangle);
+        return GetAncestor(WindowFromPoint(new Point(area.Left + area.Width/2, area.Top + area.Height/2)), 2);
+    }
+
+    internal bool InFront() => Owns(window) && IsWindowVisible(window) && !IsIconic(window)
+        && CenterWindow() == window;
+
+    internal void Reveal()
+    {
+        if (!Owns(window) || owner.WindowState == FormWindowState.Minimized) return;
+        if (IsIconic(window) || IsZoomed(window)) ShowWindowAsync(window, 9);
+        Position(true);
+    }
+
+    private void Position(bool raise)
+    {
+        var area = surface.RectangleToScreen(surface.ClientRectangle);
+        if (area.Width < 1 || area.Height < 1) return;
+        uint flags = NoActivate | AsyncPosition | Show;
+        if (!raise) flags |= KeepOrder;
+        SetWindowPos(window, owner.TopMost ? Topmost : 0, area.Left, area.Top, area.Width, area.Height, flags);
+    }
+
     private void Fit(object? sender, EventArgs args)
     {
         if (disposed) return;
         if (!Owns(window)) { Dispose(); closed(); return; }
-        if (owner.WindowState == FormWindowState.Minimized || IsIconic(window)) return;
-        var area = surface.RectangleToScreen(surface.ClientRectangle);
-        if (area.Width < 1 || area.Height < 1) return;
-        if (GetWindowRect(window, out var r) && r.Left == area.Left && r.Top == area.Top &&
-            r.Right == area.Right && r.Bottom == area.Bottom) return;
-        SetWindowPos(window, 0, area.X, area.Y, area.Width, area.Height, 0x0014 | 0x4000);
+        if (detached || owner.WindowState == FormWindowState.Minimized) return;
+        // Repair a hidden or minimized app window, but never fight unrelated foreground apps.
+        if (!IsWindowVisible(window) || IsIconic(window) || CenterWindow() == owner.Handle)
+        {
+            if (++coveredTicks <= 10) Reveal();
+            return;
+        }
+        coveredTicks = 0;
+        if (!IsZoomed(window) && !Aligned()) Position(false);
     }
+
+    internal void PopOut()
+    {
+        if (!Owns(window)) return;
+        detached = true;
+        SetWindowLongPtrW(window, -8, 0);
+        owner.TopMost = false;
+        ShowWindowAsync(window, 9);
+        var screen = Screen.FromControl(owner).WorkingArea;
+        int width = Math.Min(940, screen.Width), height = Math.Min(640, screen.Height);
+        SetWindowPos(window, -2, screen.X + (screen.Width-width)/2, screen.Y + (screen.Height-height)/2,
+            width, height, Show | AsyncPosition);
+        SetForegroundWindow(window);
+    }
+
+    internal nint BrowserHandle => window;
 
     internal bool WindowClosed() => !GetWindowRect(window, out _);
     internal bool Aligned()
@@ -201,5 +250,11 @@ internal sealed class BravePlayer : IDisposable
     [DllImport("user32.dll")] private static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x,int y,int w,int h,uint flags);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out Rect bounds);
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint handle, uint flags);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint handle);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint handle, int command);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint handle);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(nint handle);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
 }

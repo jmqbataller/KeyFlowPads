@@ -32,7 +32,7 @@ jobs:
           Copy-Item assets/licenses preview -Recurse
       - uses: actions/upload-artifact@v4
         with:
-          name: KeyFlowPads-1.4.0-preview.3-win-x64
+          name: KeyFlowPads-1.4.0-preview.4-win-x64
           path: preview/
           retention-days: 14
   brave-smoke:

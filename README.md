@@ -84,11 +84,11 @@ Imports are stored per Windows user in `%LOCALAPPDATA%\KeyFlow Pads\Music`. KeyF
 
 MP3 and WAV imports are supported. M4A, AAC, FLAC, and WMA decoding depends on the Windows media codecs. Songs play once. Switching while a song is playing crossfades into the next song or pad, using the configured duration when enough audio remains. The player skips near-silent sections at the edges of imported files.
 
-## Brave Player Mode · preview 3
+## Brave Player Mode · preview 4
 
 Use **YouTube → Brave Player**. KeyFlow detects a standard Windows Brave installation and selects it by default. Paste an HTTPS YouTube, Music, Shorts or youtu.be video URL and press Enter. Direct links request autoplay. For text searches press Enter, then choose the result. Music routes searches and direct songs to YouTube Music. Site prompts, network delays and autoplay restrictions can still require interaction.
 
-Brave runs as an owned app window aligned with the player area. Its title bar and Shields controls remain available. Each launch uses a fresh temporary profile independent of your normal browser. Your sign-in, extensions and custom filter settings do not carry over. Closing KeyFlow during cleanup can leave temporary files. Brave handles ads in this mode. Ad-free playback cannot be guaranteed. Opening a Brave search stops local playback before launching. Brave uses its own Windows sound route and volume. Use the YouTube window's Stop button or STOP ALL to close the session. Keep the KeyFlow window open when switching to your slides.
+If the search surface is covered, click Show Brave or Pop out. Use WebView2 retries the current query inside KeyFlow. Brave runs as an owned app window aligned with the player area. Its title bar and Shields controls remain available. Each launch uses a fresh temporary profile independent of your normal browser. Your sign-in, extensions and custom filter settings do not carry over. Closing KeyFlow during cleanup can leave temporary files. Brave handles ads in this mode. Ad-free playback cannot be guaranteed. Opening a Brave search stops local playback before launching. Brave uses its own Windows sound route and volume. Use the YouTube window's Stop button or STOP ALL to close the session. Keep the KeyFlow window open when switching to your slides.
 
 Uncheck Brave Player to use WebView2. It is also the default when Brave is missing. If startup fails, press Enter to retry in WebView2. Open in browser uses the system default outside KeyFlow.
 

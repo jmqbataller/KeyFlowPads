@@ -6,6 +6,9 @@ using Microsoft.Web.WebView2.WinForms;
 
 internal static class Program
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(nint hwnd, int command);
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -14,27 +17,33 @@ internal static class Program
         var root = Directory.CreateTempSubdirectory("KeyFlowPads-web-test-");
         if (args.Contains("--brave"))
         {
-            using var host = new Form { ClientSize = new Size(800,590), TopMost=true };
-            using var surface = new Panel { Bounds=new Rectangle(0,50,790,500) };
-            host.Controls.Add(surface);
+            using var artwork = new Theme();
+            using var host = new YouTubeWindow(artwork, () => {}, true, _ => {}) { TopMost=true };
             int result = 1;
             host.Shown += async (_,_) =>
             {
                 try
                 {
-                    string path=BravePlayer.Detect() ?? throw new InvalidOperationException("Missing Brave installation");
-                    bool closed=false;
-                    using var session=await BravePlayer.Start(path, new Uri("https://www.youtube.com/"),
-                        host,surface,()=>closed=true,CancellationToken.None);
+                    var bar = host.Controls.OfType<Panel>().Single(p=>p.Dock==DockStyle.Top);
+                    bar.Controls.OfType<TextBox>().Single().Text = "angel glory to God";
+                    host.AcceptButton!.PerformClick();
+                    for (int i=0; i<220 && host.CurrentBrave==null; i++) await Task.Delay(100);
+                    var session = host.CurrentBrave ?? throw new InvalidOperationException("No Brave session");
                     await Task.Delay(1500);
+                    Assert(session.InFront(), "Brave is not visible at the center of the player.");
                     host.Location=new Point(35,20);
-                    surface.Size=new Size(745,460);
+                    host.ClientSize=new Size(745,520);
+                    host.Activate();
                     await Task.Delay(800);
-                    Assert(!closed && session.Aligned(), "Brave did not follow player bounds.");
-                    session.Dispose();
+                    Assert(session.Aligned() && session.InFront(), "Brave did not follow the host in front.");
+                    ShowWindowAsync(session.BrowserHandle, 6);
+                    await Task.Delay(1400);
+                    Assert(session.InFront(), "Minimized Brave was not restored.");
+                    var footer=host.Controls.OfType<Panel>().Single(p=>p.Dock==DockStyle.Bottom);
+                    footer.Controls.OfType<Button>().Single(b=>b.Text=="Stop").PerformClick();
                     await Task.Delay(1800);
                     Assert(session.WindowClosed(), "Brave window was left open.");
-                    Console.WriteLine("Brave app window launch, tracking and stop passed.");
+                    Console.WriteLine("Visible search surface, tracking, minimize recovery and stop passed.");
                     result=0;
                 }
                 catch(Exception ex) { Console.Error.WriteLine(ex); }

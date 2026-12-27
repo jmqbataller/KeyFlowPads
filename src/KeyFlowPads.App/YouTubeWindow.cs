@@ -22,6 +22,9 @@ internal sealed class YouTubeWindow : Form
     private readonly Label prompt = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted };
     private CancellationTokenSource? opening;
     private BravePlayer? brave;
+    private readonly FlowLayoutPanel recovery = new() { AutoSize = true, Visible = false, WrapContents = false };
+    private bool? pinnedBeforePopOut;
+    internal BravePlayer? CurrentBrave => brave;
 
     private readonly CheckBox music = new() { Text = "Music", Dock = DockStyle.Left, Width = 74 };
 
@@ -88,7 +91,24 @@ internal sealed class YouTubeWindow : Form
         end.Click += (_,_) => StopPlaying();
         footer.Controls.Add(end);
         footer.Controls.Add(braveMode);
-        dock.Controls.Add(prompt);
+        var show = new Button { Text = "Show Brave", AutoSize = true, FlatStyle = FlatStyle.Flat };
+        var pop = new Button { Text = "Pop out", AutoSize = true, FlatStyle = FlatStyle.Flat };
+        var fallback = new Button { Text = "Use WebView2", AutoSize = true, FlatStyle = FlatStyle.Flat };
+        show.Click += (_,_) => brave?.Reveal();
+        pop.Click += (_,_) =>
+        {
+            pinnedBeforePopOut ??= TopMost;
+            brave?.PopOut();
+            prompt.Text = "Brave is in a separate window.";
+            show.Visible = pop.Visible = false;
+        };
+        fallback.Click += async (_,_) => { braveMode.Checked = false; await Search(); };
+        recovery.Controls.AddRange([show, pop, fallback]);
+        recovery.VisibleChanged += (_,_) => { if (recovery.Visible) show.Visible = pop.Visible = true; };
+        dock.Controls.AddRange([recovery, prompt]);
+        void CenterRecovery() => recovery.Location = new Point((dock.Width - recovery.Width)/2, dock.Height/2 + 24);
+        dock.Resize += (_,_) => CenterRecovery();
+        recovery.SizeChanged += (_,_) => CenterRecovery();
         Controls.AddRange([player, dock, footer, top]);
         braveMode.Enabled = bravePath != null;
         braveMode.CheckedChanged += (_,_) => { StopPlaying(); DescribeMode(); };
@@ -100,6 +120,8 @@ internal sealed class YouTubeWindow : Form
 
     private void DescribeMode()
     {
+        recovery.Visible = false;
+        if (pinnedBeforePopOut is bool pinned) { TopMost = pinned; pinnedBeforePopOut = null; }
         string mode = braveMode.Checked ? "Brave Player" : "WebView2";
         Text = "KeyFlow Pads · " + mode;
         dock.Visible = true;
@@ -138,7 +160,10 @@ internal sealed class YouTubeWindow : Form
                     return;
                 }
                 brave = session;
-                prompt.Text = "Restore Brave Player from the taskbar to continue.";
+                prompt.Text = "Can’t see your results? Bring Brave forward or switch players.";
+                recovery.Visible = true;
+                recovery.BringToFront();
+                session.Reveal();
                 status.Text = "Brave Shields • select Play if prompted";
             }
             catch (OperationCanceledException) { }
@@ -279,6 +304,7 @@ internal sealed class YouTubeWindow : Form
     protected override void OnActivated(EventArgs e)
     {
         active = true;
+        if (pinnedBeforePopOut == null) brave?.Reveal();
         base.OnActivated(e);
     }
 
