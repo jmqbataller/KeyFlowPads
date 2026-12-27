@@ -57,6 +57,7 @@ internal sealed partial class PlayerWindow
         if (mixer != null) mixer.CrossfadeSeconds = preferences.Crossfade;
         if (panic)
         {
+            followSlides.Checked=false;
             CancelMusicSelection();
             mixer?.Panic();
             requestedPlay = false;
@@ -80,7 +81,7 @@ internal sealed partial class PlayerWindow
         else
         {
             clock.Start();
-            if (warmActive) StartKey(preferences.SoundingKey);
+            if (warmActive || selectedMusic==null && mixer?.Status.Transport is Transport.Paused or Transport.Pausing) StartKey(preferences.SoundingKey);
             else if (selectedMusic != null) StartMusic(selectedMusic);
         }
         return true;
@@ -136,7 +137,7 @@ internal sealed partial class PlayerWindow
                 ? new ServiceBus.Clip(audio,true,cue.FadeSeconds) : null;
             bus.Tracks.Source = cue.Kind == CueKind.Track
                 ? new ServiceBus.Clip(audio!,cue.Loop,cue.FadeSeconds) : null;
-            if (cue.Kind == CueKind.Silence) bus.Effects.Source = null;
+            if (cue.Kind == CueKind.Silence) { effectVersion++; bus.Effects.Source = null; }
             volume.Value = cue.Volume;
             running = cue;
             position = index;

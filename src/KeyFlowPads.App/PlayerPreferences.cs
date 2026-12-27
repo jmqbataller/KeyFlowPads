@@ -7,7 +7,7 @@ internal sealed class PlayerPreferences
 {
     public static readonly string[] Profiles =
         ["Original", "Soprano", "Mezzo-Soprano", "Contralto (Alto)", "Tenor", "Baritone", "Bass"];
-    internal static readonly string DirectoryPath = Path.Combine(
+    internal static readonly string DirectoryPath = AppContext.GetData("KeyFlow.TestDirectory") as string ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeyFlow Pads");
     private static readonly string FilePath = Path.Combine(DirectoryPath, "settings.json");
 

@@ -17,6 +17,7 @@ public sealed class PadOutput : IDisposable
 
     public const int BufferMilliseconds = 45;
     public string? Error => Volatile.Read(ref error);
+    public string DeviceId => device.ID;
     public string DeviceName => device.FriendlyName;
 
     public PadOutput(PadMixer mixer, string deviceId)
@@ -70,3 +71,4 @@ public sealed class PadOutput : IDisposable
         enumerator.Dispose();
     }
 }
+

@@ -7,11 +7,40 @@ using Microsoft.Web.WebView2.WinForms;
 internal static class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         Application.EnableVisualStyles();
         // Use a separate WebView2 profile and fake YouTube origin. The fixture makes no internet requests.
         var root = Directory.CreateTempSubdirectory("KeyFlowPads-web-test-");
+        if (args.Contains("--desk"))
+        {
+            AppContext.SetData("KeyFlow.TestDirectory",root.FullName);
+            try
+            {
+                CheckPlayerShortcuts();
+                CheckUrls();
+                using var theme = new Theme();
+                using var window = new PlayerWindow(theme, new PlayerPreferences());
+                var desk = window.OpenDesk();
+                static IEnumerable<Control> Walk(Control parent)
+                {
+                    foreach (Control child in parent.Controls)
+                    {
+                        yield return child;
+                        foreach (var nested in Walk(child)) yield return nested;
+                    }
+                }
+                var controls = Walk(desk).ToArray();
+                Assert(controls.OfType<TabControl>().Single().TabCount==5,"Service tabs missing");
+                controls.OfType<Button>().Single(b=>b.Text=="+ Pad").PerformClick();
+                Assert(ServicePlan.Read(ServicePlan.PathName).Cues.Count==1,"Cue was not saved");
+                controls.OfType<Button>().Single(b=>b.Text=="STOP ALL").PerformClick();
+                Assert(controls.OfType<Label>().Any(l=>l.Text.StartsWith("Stopped")),"Panic button failed");
+                Console.WriteLine("Service desk, persistent cue and emergency controls passed.");
+                return 0;
+            }
+            finally { root.Delete(true); }
+        }
         using var form = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new Size(630, 480) };
         using var view = new WebView2 { Dock = DockStyle.Fill };
         using var timeout = new System.Windows.Forms.Timer { Interval = 30000 };
@@ -69,6 +98,7 @@ internal static class Program
         string[] ads =
         [
             "https://googleads.g.doubleclick.net/pagead/id",
+            "https://music.youtube.com/pagead/mock",
             "https://www.youtube.com/pagead?request=1",
             "https://m.youtube.com/api/stats/ads",
             "https://adservice.google.com/"
@@ -76,6 +106,7 @@ internal static class Program
         string[] playback =
         [
             "https://www.youtube.com/results?search_query=pagead",
+            "https://music.youtube.com/search?q=test",
             "https://www.youtube.com/watch?v=test",
             "https://www.youtube.com/youtubei/v1/player",
             "https://r1.googlevideo.com/videoplayback",
@@ -167,3 +198,4 @@ internal static class Program
             throw new InvalidOperationException(message);
     }
 }
+

@@ -32,6 +32,7 @@ internal sealed partial class PlayerWindow : Form
     private PadLibrary? library;
     private PadMixer? mixer;
     private PadOutput? output;
+    private string? sessionDevice;
     private readonly MusicLibrary musicLibrary = new(Path.Combine(PlayerPreferences.DirectoryPath, "Music"));
     private MusicLibraryWindow? musicWindow;
     private YouTubeWindow? youtubeWindow;
@@ -100,6 +101,7 @@ internal sealed partial class PlayerWindow : Form
         volume.ValueChanged += (_, _) =>
         {
             volumeValue.Text = $"{volume.Value}%";
+            if(masterControl is { IsDisposed:false }) masterControl.Value=volume.Value;
             if (applyingPreferences)
                 return;
             preferences.Volume = volume.Value;
@@ -201,7 +203,8 @@ internal sealed partial class PlayerWindow : Form
         output = null;
         try
         {
-            output = new PadOutput(mixer, preferences.DeviceId);
+            output = new PadOutput(mixer, sessionDevice ?? preferences.DeviceId);
+            sessionDevice = output.DeviceId;
             actionNotice = null;
         }
         catch (Exception ex)
@@ -332,7 +335,7 @@ internal sealed partial class PlayerWindow : Form
         if (dialog.ShowDialog(this) != DialogResult.OK)
             return;
         var updated = dialog.Result;
-        if (preferences.DeviceId != updated.DeviceId)
+        if (preferences.DeviceId != updated.DeviceId || output?.Error != null || output == null)
         {
             StopPlayback();
             openingSettings = true;
@@ -344,6 +347,7 @@ internal sealed partial class PlayerWindow : Form
                 return;
             output?.Dispose();
             output = null;
+            sessionDevice = null;
             openingSettings = false;
         }
         if (ApplySoundingKey(updated))
@@ -401,8 +405,9 @@ internal sealed partial class PlayerWindow : Form
         int sounding = selectedMusic is null && requestedPlay ? preferences.SoundingKey : displayed?.Target ?? -1;
         for (int i = 0; i < pads.Length; i++)
             pads[i].SetPadState(selectedMusic is null && i == preferences.SelectedKey, live && i == sounding);
-        string playText = requestedPlay ? "Pause" : current?.Transport is Transport.Paused or Transport.Pausing ? "Resume" : "Play";
-        ButtonKind kind = preferences.Compact ? requestedPlay ? ButtonKind.IconPause : ButtonKind.IconPlay : ButtonKind.Play;
+        bool servicePlaying = HasService && !bus.Paused;
+        string playText = servicePlaying || requestedPlay ? "Pause" : bus.Paused || current?.Transport is Transport.Paused or Transport.Pausing ? "Resume" : "Play";
+        ButtonKind kind = preferences.Compact ? servicePlaying || requestedPlay ? ButtonKind.IconPause : ButtonKind.IconPlay : ButtonKind.Play;
         if (play.Text != playText || play.Kind != kind || play.Playing != requestedPlay)
         {
             play.Text = play.AccessibleName = playText;
@@ -696,12 +701,14 @@ internal sealed partial class PlayerWindow : Form
 
     private void ImportMusic()
     {
+        if (liveLock) return;
         OpenMusic();
         musicWindow?.ImportFiles();
     }
 
     private void OpenMusic()
     {
+        if (liveLock) return;
         if (musicWindow is null || musicWindow.IsDisposed)
             musicWindow = new MusicLibraryWindow(theme, musicLibrary, SelectMusic, OpenYouTube);
         musicWindow.TopMost = TopMost;

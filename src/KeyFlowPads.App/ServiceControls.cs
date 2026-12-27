@@ -19,6 +19,7 @@ internal sealed partial class PlayerWindow
 
     private IntPtr midi;
     private readonly TextBox obsPassword = new() { UseSystemPasswordChar=true, Width=175 };
+    private readonly CheckBox followSlides = new() {Text="Follow PowerPoint slide numbers (open slideshow)",AutoSize=true};
     private readonly System.Windows.Forms.Timer slides = new() {Interval=500};
     private int lastSlide;
     private static readonly string[] Commands=["Stop all","Pause","Next","Previous","Prayer","Fade","Louder","Quieter",
@@ -102,7 +103,7 @@ internal sealed partial class PlayerWindow
         var obs=Row();
         obs.Controls.AddRange([Caption("OBS localhost:4455 • session password"),obsPassword]);
         devices.Controls.AddRange([obs,Caption("Set ObsScene per cue to change program scene. Blank leaves OBS alone.")]);
-        var ppt=new CheckBox {Text="Follow PowerPoint slide numbers (open slideshow)",AutoSize=true};
+        var ppt=followSlides;
         ppt.CheckedChanged+=(_,_)=>{lastSlide=0;slides.Enabled=ppt.Checked;};
         slides.Tick+=(_,_)=>{
             try

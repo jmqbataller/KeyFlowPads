@@ -62,7 +62,7 @@ internal sealed partial class PlayerWindow
                 ? ReadBackup(dialog.FileName) : ServicePlan.Read(dialog.FileName));
             if(IsDisposed || liveLock || openingSettings)return;
             ResetService(true);
-            slides.Stop();
+            followSlides.Checked=false;
             if(restored.Player is { } player)
             {
                 player.Normalize();

@@ -11,7 +11,27 @@ and presentation slides together.
  · [Report an issue](https://github.com/jmqbataller/KeyFlowPads/issues)
  · [Contribute](CONTRIBUTING.md)
 
-## Start here
+## Service Desk preview · 1.4
+
+The preview is built by [Windows checks](https://github.com/jmqbataller/KeyFlowPads/actions/workflows/service-checks.yml). Download the win-x64 artifact from a successful run, extract it and start KeyFlowPads.exe. Keep the stable installer for live use until you have rehearsed on your equipment. Both builds share your Windows user settings and imported library.
+
+### Rehearse a service
+
+1. Select a specific output in Settings. In **Service desk → Mixer**, turn down the master and test left and right separately. The first local output stays pinned for the session. After disconnection, open Settings, confirm the output, then start manually. WebView2 and external browsers use their own Windows routes.
+2. In **Setlist**, add a pad. Change its name, key (Cs means C sharp), volume and fade. Warm uses the main vocal profile and existing pad samples. Air, Strings, Bells and Organ are generated textures in concert pitch. **Map pack** imports your own files named C.wav, C#.mp3 and so forth. Select CustomPad for mapped keys. Each import replaces the active map.
+3. Import local music, press Refresh, choose a file, then **+ Track**. Set KeepPad to continue the preceding pad underneath. Set ASeconds and BSeconds relative to the trimmed start, enable Loop for repeats. B = 0 uses the end. Each segment can be up to 15 minutes. Processed audio is prepared in RAM on demand, so allow preparation time, especially on older computers.
+4. **Analyze cue** suggests a tonic and tempo. Check by ear, especially for minor or changing keys and half-time beats. Semitones (±12) and TempoPercent (50–200) use overlap-add processing. Normalize adjusts RMS with peak headroom. Listen for artifacts before use. PadAtEnd starts the selected pad after a track. AutoNext takes precedence when another cue exists. HoldSeconds can advance timed cues. Zero waits for track completion or a manual change.
+5. Drag cues into order. Use **Check files**, then **GO** or Next. Use Live lock after setup. For Prayer, choose a percentage of master and a fade time in Mixer. Press Full to restore the full master level. STOP ALL silences local playback, closes in-app YouTube and disarms slideshow follow. It cannot stop an external browser or OBS.
+6. In **Soundboard**, assign the library selection to one of eight buttons. Each new effect replaces the previous effect. The mixer supports one pad layer, one service track and one effects lane. The main Library player retains its original single-source transport.
+7. Save templates as JSON for the same PC. Save a ZIP for another PC, including the library, plan, settings, slots and key bindings. Restore keeps existing matching IDs, audio output and window location. Keep backup files private and only transfer audio you may distribute.
+
+### Operator controls
+
+Global Ctrl+Alt shortcuts default to X for emergency stop, Space for pause, arrows for navigation and volume, P for prayer, F for fade, and 1–8 for effects. Change the final key under Controls or press Delete to disable it. Check conflicts before service. Configure a Stream Deck Hotkey action with the same chord. EasyWorship can stay in focus while the operator triggers shortcuts. There is no direct EasyWorship slide listener.
+
+MIDI input numbers start at zero. Notes 60–75 follow the Controls list. For PowerPoint on Windows, start the slide show and enable Follow. Set PowerPointSlide to a one-based slide index, with zero for no trigger. The first matching cue fires. The team monitor can be moved to a second display. For OBS WebSocket v5, set ObsScene to an exact scene name and enter the session password for localhost port 4455. Offline mode disables in-app YouTube and OBS.
+
+## Stable release
 
 Download **KeyFlowPads-1.3.0-Setup.exe** from Releases and copy that single file
 to your church's Windows PC. Run it and open KeyFlow Pads from Start.
@@ -72,7 +92,7 @@ Choose **YouTube** below the main playback controls and enter a search. Select a
 
 The YouTube window uses WebView2's DNS configuration. When using **Open in browser**, you can configure `https://dns.adguard-dns.com/dns-query` as the Secure DNS provider in a compatible browser. YouTube ads served from video domains can still appear. [AdGuard DNS setup](https://adguard-dns.io/en/public-dns.html) · [AdGuard on YouTube DNS filtering](https://adguard.com/en/support/adguard-mini-android/about/about_the_settings/video_browser/youtube_hard_to_block.html)
 
-YouTube audio plays through YouTube's player. It pauses local playback when YouTube starts producing audio, and the in-app video stops when the YouTube window loses focus. The local crossfade applies to imported songs and pads. [YouTube Developer Policies](https://developers.google.com/youtube/terms/developer-policies)
+YouTube audio plays through YouTube's player. It pauses local playback when YouTube starts producing audio, and the visible in-app player can continue across focus changes. Minimizing the YouTube window stops playback. Select Music for YouTube Music search or paste a supported HTTPS YouTube URL. Availability, sign-in and ads depend on the website. No audio extraction or subscription override is included. The local crossfade applies to imported songs and pads. [YouTube Developer Policies](https://developers.google.com/youtube/terms/developer-policies)
 
 ## Audio behavior
 
@@ -103,3 +123,4 @@ dotnet run -c Release --project tests/KeyFlowPads.Checks -- soak assets/audio 18
 ```
 
 The last two commands play at reduced volume on the Windows default output. The live test isolates the test process’s audio and requires Windows 11 or a Windows build that supports WASAPI process loopback. The soak checks the shared endpoint mix, so run it on an otherwise quiet endpoint. Both checks analyze capture in memory.
+

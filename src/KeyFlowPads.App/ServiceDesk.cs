@@ -15,6 +15,7 @@ internal sealed partial class PlayerWindow
     private readonly FlowLayoutPanel edit = Row();
     private readonly FlowLayoutPanel mixPanel = Row();
     private readonly FlowLayoutPanel devices = Row();
+    private TrackBar? masterControl;
     private readonly FlowLayoutPanel presets = Row();
     private readonly FlowLayoutPanel setup = Row();
 
@@ -30,7 +31,11 @@ internal sealed partial class PlayerWindow
 
     private void ShowDesk()
     {
-        if (mixer == null) return;
+        if (mixer != null) OpenDesk();
+    }
+
+    internal Form OpenDesk()
+    {
         if (desk == null)
         {
             desk = new Form { Text="KeyFlow  /  Service desk",Icon=Icon,ClientSize=new Size(835,670),
@@ -111,6 +116,7 @@ internal sealed partial class PlayerWindow
             RefreshTracks(); Reload(0); BuildMixer(); BuildPresets();
         }
         desk.Show(); desk.Activate();
+        return desk;
     }
 
     private void Prayer() => bus.Duck=bus.Duck==1 ? plan.Prayer/100f : 1;
@@ -230,7 +236,7 @@ internal sealed partial class PlayerWindow
                 if(n==3)volume.Value=slider.Value;
                 else {plan.Levels[n]=slider.Value;lanes[n].Level=slider.Value/100f;}
             };
-            if(n==3) volume.ValueChanged += (_,_)=>{if(!slider.IsDisposed)slider.Value=volume.Value;};
+            if(n==3) masterControl=slider;
             row.Controls.AddRange([Caption(names[n]),slider,value]);
             if(n<3)
             {
@@ -239,7 +245,8 @@ internal sealed partial class PlayerWindow
                 mute.CheckedChanged+=(_,_)=>lanes[n].Mute=mute.Checked;
                 solo.CheckedChanged+=(_,_)=>lanes[n].Solo=solo.Checked;
                 row.Controls.AddRange([mute,solo,Btn("Fade",()=>{
-                    if(n==0 && warmActive){mixer?.Stop();warmActive=requestedPlay=false;}
+                    if(n==0 && requestedPlay && selectedMusic==null){mixer?.Stop();warmActive=requestedPlay=false;}
+                    if(n==1 && selectedMusic!=null)StopPlayback();
                     lanes[n].Source=null;
                     if(n==1 && running?.Kind==CueKind.Track)running=null;
                 })]);
