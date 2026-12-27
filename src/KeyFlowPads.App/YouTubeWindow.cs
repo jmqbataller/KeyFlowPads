@@ -35,8 +35,8 @@ internal sealed class YouTubeWindow : Form
         var footer = new Panel { Dock = DockStyle.Bottom, Height = 31 };
         blockAds = new CheckBox
         {
-            Text = "Block ads", AccessibleName = "Block YouTube ads", Checked = blockAdsByDefault,
-            Dock = DockStyle.Left, Width = 124, Padding = new Padding(12, 0, 0, 0), ForeColor = Theme.Text
+            Text = "Filter + mute ads", AccessibleName = "Filter and mute detected YouTube ads", Checked = blockAdsByDefault,
+            Dock = DockStyle.Left, Width = 155, Padding = new Padding(12, 0, 0, 0), ForeColor = Theme.Text
         };
         blockAds.CheckedChanged += async (_, _) =>
         {
@@ -140,7 +140,7 @@ internal sealed class YouTubeWindow : Form
             blockAds.Text = "Filter unavailable";
             blockAds.Enabled = false;
         }
-        web.Settings.IsWebMessageEnabled = false;
+        web.Settings.IsWebMessageEnabled = adBlocker != null;
         web.Settings.AreHostObjectsAllowed = false;
         web.Settings.AreDevToolsEnabled = false;
         web.Settings.IsStatusBarEnabled = false;

@@ -126,6 +126,7 @@ internal static class Program
             <html lang="en"><head><link rel="icon" href="data:,"></head><body>
             <ytd-ad-slot-renderer id="ad">Sponsored listing</ytd-ad-slot-renderer>
             <div id="movie_player" class="ad-showing">
+              <div class="html5-video-container"><video></video></div>
               <button disabled class="ytp-skip-ad-button" onclick="window.skipCount++">Skip Ad</button>
             </div>
             <script>window.skipCount = 0;</script>
@@ -158,6 +159,9 @@ internal static class Program
         Assert(await loaded.Task.WaitAsync(TimeSpan.FromSeconds(10)), "The local YouTube fixture failed to load.");
 
         await WaitFor(web, "getComputedStyle(ad).display === 'none'");
+        await WaitFor(web, "getComputedStyle(document.querySelector('video')).opacity === '0'");
+        await Task.Delay(250);
+        Assert(web.IsMuted, "Unskippable ad was audible.");
         int adStatus = await FetchStatus(web, "/pagead/fixture.txt");
         Assert(adStatus == 204, $"The ad request returned HTTP {adStatus}.");
         Assert(await FetchStatus(web, "/video.txt") == 200, "WebView2 blocked normal content.");
@@ -168,9 +172,18 @@ internal static class Program
         await Task.Delay(650);
         Assert(await web.ExecuteScriptAsync("skipCount === 1") == "true", "The same Skip button was clicked again.");
 
+        await web.ExecuteScriptAsync("document.querySelector('#movie_player').className = ''");
+        await Task.Delay(500);
+        Assert(!web.IsMuted, "Content remained muted.");
+        await WaitFor(web, "getComputedStyle(document.querySelector('video')).opacity === '1'");
+        web.IsMuted = true;
+        await web.ExecuteScriptAsync("document.querySelector('#movie_player').className = 'ad-interrupting'");
+        await WaitFor(web, "document.querySelector('[data-keyflow-break]') !== null");
         blocker.Enabled = false;
         await blocker.ApplyPageAsync();
         await WaitFor(web, "getComputedStyle(ad).display !== 'none'");
+        Assert(web.IsMuted, "Filter overrode a pre-existing mute.");
+        await WaitFor(web, "document.querySelector('[data-keyflow-break]') === null");
         Assert(await FetchStatus(web, "/pagead/fixture.txt") == 200, "The toggle did not restore requests.");
         Console.WriteLine($"WebView2 {environment.BrowserVersionString}: ad requests blocked; normal content allowed; sponsored slot hidden; enabled Skip button clicked once; toggle restored page and network behavior.");
     }

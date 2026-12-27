@@ -60,7 +60,7 @@ The original engine completed a 30-minute, 30-second Windows playback test with
 three loop crossings and zero reported decoder underruns or endpoint discontinuities.
 Later checks exercised imported music transitions and the updated controls.
 YouTube playback depends on internet access, WebView2, and YouTube's availability.
-The ad filter can leave some video ads visible.
+Detected video ad breaks are muted and the video area is masked while waiting for Skip or normal playback. Undetected ads may still play.
 
 Test your output connection and volume before a service.
 
@@ -88,7 +88,7 @@ MP3 and WAV imports are supported. M4A, AAC, FLAC, and WMA decoding depends on t
 
 Choose **YouTube** below the main playback controls and enter a search. Select a result in the visible YouTube window. This feature requires internet access and the Microsoft Edge WebView2 Runtime. **Open in browser** is available when the site or runtime cannot load inside KeyFlow.
 
-**Block ads** is on by default and remembers your choice. It blocks known ad requests, hides supported sponsored placements, and uses YouTube’s Skip button when it becomes available. Some video ads may still appear. The setting applies within KeyFlow’s YouTube window.
+**Filter + mute ads** is on by default and remembers your choice. It blocks known ad requests, hides supported sponsored placements, and uses YouTube’s Skip button when it becomes available. Some video ads may still appear. The setting applies within KeyFlow’s YouTube window.
 
 The YouTube window uses WebView2's DNS configuration. When using **Open in browser**, you can configure `https://dns.adguard-dns.com/dns-query` as the Secure DNS provider in a compatible browser. YouTube ads served from video domains can still appear. [AdGuard DNS setup](https://adguard-dns.io/en/public-dns.html) · [AdGuard on YouTube DNS filtering](https://adguard.com/en/support/adguard-mini-android/about/about_the_settings/video_browser/youtube_hard_to_block.html)
 

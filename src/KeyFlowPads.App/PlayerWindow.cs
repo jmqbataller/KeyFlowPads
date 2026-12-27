@@ -555,7 +555,7 @@ internal sealed partial class PlayerWindow : Form
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.DrawImage(theme.Mark, margin - 2, 7, 41, 41);
         Draw(g, "KeyFlow Pads", margin + 43, 12, mini ? 12.3f : 13.4f, true, Theme.Text);
-        Draw(g, $"v{typeof(PlayerWindow).Assembly.GetName().Version?.ToString(3)}",
+        Draw(g, $"v{typeof(PlayerWindow).Assembly.GetName().Version?.ToString(3)} preview 2",
             margin + 44, 34, 7, false, Theme.Muted);
 
         int cardY = 54;
